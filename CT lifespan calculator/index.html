@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How many years do you have left?</title>
+    <meta
+      name="description"
+      content="A fictional little game that estimates how many years you have left based on your X (Twitter) habits."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d10;
+        --panel: rgba(255, 255, 255, 0.045);
+        --panel-2: rgba(255, 255, 255, 0.07);
+        --border: rgba(255, 255, 255, 0.12);
+        --text: rgba(255, 255, 255, 0.9);
+        --muted: rgba(255, 255, 255, 0.65);
+        --muted-2: rgba(255, 255, 255, 0.5);
+        --danger: #ff4d6d;
+        --ok: #6ee7b7;
+        --accent: #a78bfa;
+        --shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+        --radius: 16px;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+          monospace;
+        --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+          "Segoe UI Emoji";
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        background:
+          radial-gradient(1100px 680px at 20% 0%, rgba(167, 139, 250, 0.14), transparent 60%),
+          radial-gradient(900px 600px at 85% 25%, rgba(110, 231, 183, 0.1), transparent 60%),
+          radial-gradient(1200px 720px at 45% 100%, rgba(255, 77, 109, 0.09), transparent 62%),
+          linear-gradient(180deg, #090b0e, #0b0d10 35%, #07080a);
+        color: var(--text);
+        overflow-x: hidden;
+      }
+
+      .wrap {
+        width: min(1040px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 60px;
+        position: relative;
+      }
+
+      header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 20px;
+        width: min(720px, 100%);
+        margin-left: auto;
+        margin-right: auto;
+      }
+
+      .title {
+        display: grid;
+        gap: 6px;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .title h1 {
+        margin: 0;
+        letter-spacing: -0.03em;
+        font-size: clamp(26px, 3.6vw, 40px);
+        line-height: 1.1;
+      }
+
+      .title p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 70ch;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+        align-items: start;
+      }
+
+      @media (max-width: 920px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        header {
+          flex-direction: column;
+        }
+      }
+
+      .panel.input-panel {
+        width: min(720px, 100%);
+        margin: 0 auto;
+      }
+
+      .overlay {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 18px;
+        background: rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        z-index: 50;
+      }
+
+      .overlay[aria-hidden="true"] {
+        display: none;
+      }
+
+      .modal {
+        width: min(720px, 100%);
+      }
+
+      @keyframes popIn {
+        0% {
+          opacity: 0;
+          transform: translateY(8px) scale(0.97);
+        }
+        60% {
+          opacity: 1;
+          transform: translateY(0) scale(1.01);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .modal.pop {
+        animation: popIn 320ms ease-out;
+      }
+
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .close {
+        border-radius: 12px;
+        padding: 8px 10px;
+        line-height: 1;
+        font-family: var(--mono);
+      }
+
+      .card-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+
+      .panel {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .panel::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(135deg, rgba(255, 255, 255, 0.055), transparent 40%),
+          radial-gradient(600px 220px at 10% 0%, rgba(167, 139, 250, 0.08), transparent 60%);
+        pointer-events: none;
+      }
+
+      /* Modal card should be fully opaque */
+      .modal.panel {
+        background: #0f1116;
+      }
+
+      .modal.panel::before {
+        display: none;
+      }
+
+      .panel-inner {
+        position: relative;
+        padding: 18px;
+      }
+
+      form {
+        display: grid;
+        gap: 12px;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      @media (max-width: 640px) {
+        .row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      input {
+        width: 100%;
+        padding: 11px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(0, 0, 0, 0.24);
+        color: var(--text);
+        outline: none;
+        transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+      }
+
+      /* Remove number spinners */
+      input[type="number"]::-webkit-outer-spin-button,
+      input[type="number"]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type="number"] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+      }
+
+      input:focus {
+        border-color: rgba(167, 139, 250, 0.65);
+        background: rgba(0, 0, 0, 0.32);
+      }
+
+      .hint {
+        font-size: 12px;
+        color: var(--muted-2);
+        line-height: 1.35;
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 4px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      button {
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.085);
+        border-color: rgba(255, 255, 255, 0.26);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      button.primary {
+        border-color: rgba(167, 139, 250, 0.55);
+        background: rgba(167, 139, 250, 0.14);
+      }
+
+      button.primary:hover {
+        background: rgba(167, 139, 250, 0.19);
+        border-color: rgba(167, 139, 250, 0.8);
+      }
+
+      button.ghost {
+        background: transparent;
+      }
+
+      button[disabled] {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .progress {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        margin-top: 8px;
+      }
+
+      .progress[aria-hidden="false"] {
+        display: flex;
+      }
+
+      .bar {
+        height: 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(0, 0, 0, 0.22);
+        overflow: hidden;
+        flex: 1;
+      }
+
+      .bar > div {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(167, 139, 250, 0.85), rgba(110, 231, 183, 0.82));
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22) inset;
+        transition: width 120ms linear;
+      }
+
+      .progress .msg {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .result-card {
+        display: grid;
+        gap: 12px;
+      }
+
+      .result-top {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .user-block {
+        display: grid;
+        align-content: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .years-block {
+        text-align: right;
+        align-self: center;
+      }
+
+      .years {
+        font-family: var(--mono);
+        font-size: 56px;
+        letter-spacing: -0.05em;
+        line-height: 0.92;
+        margin: 0;
+      }
+
+      .years small {
+        font-size: 14px;
+        color: var(--muted);
+        letter-spacing: 0;
+        margin-left: 8px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.04);
+        padding: 6px 10px;
+        border-radius: 999px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 12px;
+        max-width: 100%;
+      }
+
+      .pill.pfp-pill {
+        gap: 10px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+      }
+
+      .pfp {
+        width: 60px;
+        height: 60px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(0, 0, 0, 0.25);
+        object-fit: cover;
+        flex: 0 0 auto;
+        display: none;
+      }
+
+      .pfp[data-has-image="true"] {
+        display: block;
+      }
+
+      .pill b {
+        color: var(--text);
+        font-weight: 700;
+      }
+
+      .quip {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.82);
+        line-height: 1.45;
+        font-size: 14px;
+      }
+
+      .mini {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .stat {
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        background: rgba(0, 0, 0, 0.18);
+        border-radius: 12px;
+        padding: 10px 10px;
+        display: grid;
+        gap: 2px;
+      }
+
+      .stat .k {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .stat .v {
+        font-family: var(--mono);
+        font-size: 16px;
+        color: var(--text);
+      }
+
+      .danger {
+        color: var(--danger) !important;
+      }
+
+      .ok {
+        color: var(--ok) !important;
+      }
+
+      .footer {
+        margin-top: 14px;
+        color: var(--muted-2);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="title">
+          <div class="title-row">
+            <h1>How many years do you have left?</h1>
+          </div>
+          <p>
+            Studies have shown that the more you post, reply, and scroll the more years of your life are taken away. Dare to find out?
+          </p>
+        </div>
+      </header>
+
+      <div class="grid">
+        <section class="panel input-panel" aria-label="Inputs">
+          <div class="panel-inner">
+            <form id="doomForm" novalidate>
+              <label>
+                Twitter/X username
+                <input
+                  id="username"
+                  name="username"
+                  inputmode="text"
+                  autocomplete="off"
+                  placeholder="@yourhandle"
+                  maxlength="30"
+                  required
+                />
+              </label>
+
+              <div class="row">
+                <label>
+                  Daily replies
+                  <input
+                    id="replies"
+                    name="replies"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    step="1"
+                    placeholder="e.g. 12"
+                    required
+                  />
+                </label>
+                <label>
+                  Daily posts
+                  <input
+                    id="posts"
+                    name="posts"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    step="1"
+                    placeholder="e.g. 4"
+                    required
+                  />
+                </label>
+              </div>
+
+              <label>
+                Hours spent daily on X
+                <input
+                  id="hours"
+                  name="hours"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="0.5"
+                  placeholder="e.g. 2.5"
+                  required
+                />
+              </label>
+
+              <label>
+                Upload your Twitter/X profile picture (optional)
+                <input id="pfp" name="pfp" type="file" accept="image/*" />
+                <span class="hint"></span>
+              </label>
+
+              <div class="hint">
+                 <b>
+              </div>
+
+              <div class="actions">
+                <button class="primary" id="calcBtn" type="submit">Analyze your lifespan</button>
+              </div>
+
+              <div class="progress" id="progress" aria-hidden="true">
+                <div class="bar" aria-label="Loading">
+                  <div id="barFill"></div>
+                </div>
+                <div class="msg" id="progressMsg">consulting the void…</div>
+              </div>
+            </form>
+
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay" aria-hidden="true" aria-label="Result overlay">
+      <aside class="panel modal" id="resultPanel" aria-label="Result">
+        <div class="panel-inner">
+          <div class="modal-head">
+            <span class="sr-only" id="resultTitle">Result</span>
+            <button class="ghost close" id="closeBtn" type="button" aria-label="Close">
+              ✕
+            </button>
+          </div>
+
+          <div class="result-card" id="resultCard" aria-live="polite">
+            <div class="result-top">
+              <div class="user-block">
+                <div class="pill pfp-pill" id="userPill">
+                  <img id="pfpOut" class="pfp" alt="" data-has-image="false" />
+                  <span>user <b id="userOut">—</b></span>
+                </div>
+              </div>
+              <div class="years-block">
+                <p class="years" id="yearsOut">
+                  — <small>years left</small>
+                </p>
+              </div>
+            </div>
+
+            <p class="quip" id="quipOut">
+              Fill the form, then hit <b>Summon the estimate</b>.
+            </p>
+
+            <div class="mini" aria-label="Breakdown">
+              <div class="stat">
+                <div class="k">daily replies</div>
+                <div class="v" id="rOut">—</div>
+              </div>
+              <div class="stat">
+                <div class="k">daily posts</div>
+                <div class="v" id="pOut">—</div>
+              </div>
+              <div class="stat">
+                <div class="k">daily hours on twitter</div>
+                <div class="v" id="hOut">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      const doomForm = $("doomForm");
+      const calcBtn = $("calcBtn");
+      const overlay = $("overlay");
+      const resultPanel = $("resultPanel");
+      const closeBtn = $("closeBtn");
+      const resultCard = $("resultCard");
+      const pfpInput = $("pfp");
+      const pfpOut = $("pfpOut");
+
+      const progress = $("progress");
+      const barFill = $("barFill");
+      const progressMsg = $("progressMsg");
+
+      const yearsOut = $("yearsOut");
+      const userOut = $("userOut");
+      const quipOut = $("quipOut");
+      const rOut = $("rOut");
+      const pOut = $("pOut");
+      const hOut = $("hOut");
+
+      let currentPfpUrl = null;
+
+      function normalizeHandle(raw) {
+        const trimmed = String(raw ?? "").trim();
+        if (!trimmed) return "";
+        const noSpaces = trimmed.replace(/\s+/g, "");
+        if (noSpaces.startsWith("@")) return noSpaces;
+        return "@" + noSpaces;
+      }
+
+      function clamp(n, min, max) {
+        return Math.max(min, Math.min(max, n));
+      }
+
+      function asNumber(value) {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : NaN;
+      }
+
+      // Core mechanic:
+      // - replies are extremely costly (social damage)
+      // - posts are moderately costly
+      // - hours are costly, with a steeper ramp after ~3.5 hours/day
+      // - 500+ replies forces negative years
+      function computeYearsLeft({ replies, posts, hours }) {
+        const base = 78; // fictional baseline
+
+        const repliesCost = 0.12 * replies;
+        const postsCost = 0.55 * posts;
+        const hoursCost = 2.6 * Math.max(0, hours);
+        const doomRamp = Math.max(0, hours - 3.5) * 2.1;
+
+        const raw = base - (repliesCost + postsCost + hoursCost + doomRamp);
+
+        if (replies > 500) {
+          // Make it negative in a fun, deterministic way
+          const penalty = (replies - 500) * 0.35 + posts * 0.2 + hours * 0.7;
+          return -Math.max(1, Math.round(penalty));
+        }
+
+        // Hard cap: nothing can exceed 20 years left.
+        return Math.min(20, Math.round(raw));
+      }
+
+      function computeDoomScore({ replies, posts, hours }) {
+        // 0..999 range, higher is worse
+        const score =
+          replies * 1.35 +
+          posts * 4.2 +
+          hours * 28 +
+          Math.max(0, hours - 3.5) * 22 +
+          Math.max(0, replies - 140) * 0.6;
+        return Math.round(clamp(score, 0, 999));
+      }
+
+      function computeConfidence({ replies, posts, hours }) {
+        // Tongue-in-cheek “confidence” that drops as doom rises
+        const doom = computeDoomScore({ replies, posts, hours });
+        const confidence = 92 - doom * 0.045 + (replies === 0 ? 2 : 0);
+        return Math.round(clamp(confidence, 3, 98));
+      }
+
+      function pickQuip(username, years, doom) {
+        if (years < 0) {
+          const options = [
+            `Bad news, ${username}: you have ${years} years left. Good news: your takes are already haunting the timeline.`,
+            `${username}, the reaper opened your replies tab and immediately filed a lawsuit.`,
+            `Time went negative for ${username}. Your ratio is now measurable in centuries of regret.`,
+            `We tried to calculate ${username}'s lifespan, but the number crawled off the screen and hissed.`,
+            `Congratulations ${username}: you have achieved negative remaining years. Please stop arguing with strangers online.`,
+          ];
+          return options[Math.floor(Math.random() * options.length)];
+        }
+
+        if (years <= 0) {
+          const options = [
+            `${username}, your remaining time has been converted into a thread nobody asked for.`,
+            `${username}, you are running on fumes and quote tweets.`,
+            `${username}, the algorithm has started pre-writing your eulogy.`,
+            `${username}, you've reached the “reply guy singularity.” Please log off and drink water.`,
+          ];
+          return options[Math.floor(Math.random() * options.length)];
+        }
+
+        if (years <= 3) {
+          const options = [
+            `${username}, you’re living on borrowed bandwidth. Close the app. Touch grass. Breathe.`,
+            `${username}, your screen time has started casting a shadow.`,
+            `${username}, the void whispered “airplane mode” and then laughed.`,
+            `${username}, your feed is chewing through your calendar like it's jerky.`,
+          ];
+          return options[Math.floor(Math.random() * options.length)];
+        }
+
+        if (years <= 7) {
+          const options = [
+            `${username}, you’re speedrunning discourse. Take a lap. A real lap. Outside.`,
+            `${username}, your thumbs are doing overtime shifts. Consider retirement.`,
+            `${username}, the timeline is not a place to live. It's a place to visit briefly and leave.`,
+            `${username}, your posts are starting to develop their own ecosystem.`,
+          ];
+          return options[Math.floor(Math.random() * options.length)];
+        }
+
+        if (years <= 12) {
+          const options = [
+            `${username}, the void says: “less posting, more existing.”`,
+            `${username}, you’re one notification away from becoming a folklore creature.`,
+            `${username}, your drafts folder is a containment unit. Please keep it closed.`,
+            `${username}, the algorithm has put you on a watchlist called “compulsively online.”`,
+          ];
+          return options[Math.floor(Math.random() * options.length)];
+        }
+
+        // Because of the 20-year hard cap, this is the “high” bucket.
+        if (years <= 20) {
+          const options = [
+            `${username}, somehow you survived the feed. Don’t celebrate, just log off.`,
+            `${username}, you’re functioning. That’s suspicious.`,
+            `${username}, you have the rare gift of not replying to everything. Guard it with your life.`,
+            `${username}, the reaper checked your stats and said “fine, whatever.”`,
+            `${username}, your online presence is at a “mildly cursed” level. Maintain it.`,
+          ];
+          return options[Math.floor(Math.random() * options.length)];
+        }
+
+        // Fallback (should not be reachable with the cap, but keep it anyway).
+        return `${username}, the void glitched. Please stop looking directly at the discourse.`;
+      }
+
+      function setBusy(busy) {
+        calcBtn.disabled = busy;
+        progress.setAttribute("aria-hidden", busy ? "false" : "true");
+      }
+
+      async function runLoadingSequence() {
+        setBusy(true);
+        barFill.style.width = "0%";
+        const steps = [
+          { p: 18, t: "summoning data spirits…" },
+          { p: 38, t: "counting replies (ominous)…" },
+          { p: 62, t: "measuring doom per hour…" },
+          { p: 83, t: "negotiating with the reaper…" },
+          { p: 100, t: "verdict delivered." },
+        ];
+        for (const s of steps) {
+          progressMsg.textContent = s.t;
+          barFill.style.width = s.p + "%";
+          await new Promise((r) => setTimeout(r, 320 + Math.random() * 260));
+        }
+        await new Promise((r) => setTimeout(r, 180));
+        setBusy(false);
+      }
+
+      function openOverlay() {
+        overlay.setAttribute("aria-hidden", "false");
+        resultPanel.classList.remove("pop");
+        void resultPanel.offsetWidth;
+        resultPanel.classList.add("pop");
+      }
+
+      function closeOverlay() {
+        overlay.setAttribute("aria-hidden", "true");
+        resultPanel.classList.remove("pop");
+      }
+
+      function setPfpFromFile(file) {
+        if (currentPfpUrl) {
+          URL.revokeObjectURL(currentPfpUrl);
+          currentPfpUrl = null;
+        }
+
+        if (!file) {
+          pfpOut.src = "";
+          pfpOut.dataset.hasImage = "false";
+          pfpOut.alt = "";
+          return;
+        }
+
+        currentPfpUrl = URL.createObjectURL(file);
+        pfpOut.src = currentPfpUrl;
+        pfpOut.dataset.hasImage = "true";
+        pfpOut.alt = "Profile picture";
+      }
+
+      function renderResult({ username, replies, posts, hours }) {
+        const years = computeYearsLeft({ replies, posts, hours });
+        const doom = computeDoomScore({ replies, posts, hours });
+
+        userOut.textContent = username;
+        rOut.textContent = String(Math.round(replies));
+        pOut.textContent = String(Math.round(posts));
+        hOut.textContent = String(hours % 1 === 0 ? Math.round(hours) : hours);
+
+        yearsOut.innerHTML = `${years} <small>years left</small>`;
+
+        const yearsEl = yearsOut;
+        yearsEl.classList.remove("danger", "ok");
+        if (years <= 12) yearsEl.classList.add("danger");
+        else if (years >= 46) yearsEl.classList.add("ok");
+
+        quipOut.innerHTML = pickQuip(username, years, doom).replaceAll(username, `<b>${username}</b>`);
+      }
+
+      function validateAndParse() {
+        const usernameRaw = $("username").value;
+        const username = normalizeHandle(usernameRaw);
+        const replies = asNumber($("replies").value);
+        const posts = asNumber($("posts").value);
+        const hours = asNumber($("hours").value);
+
+        const problems = [];
+        if (!username || username === "@") problems.push("username");
+        if (!Number.isFinite(replies) || replies < 0) problems.push("replies");
+        if (!Number.isFinite(posts) || posts < 0) problems.push("posts");
+        if (!Number.isFinite(hours) || hours < 0) problems.push("hours");
+
+        return { ok: problems.length === 0, problems, data: { username, replies, posts, hours } };
+      }
+
+      function markProblems(problems) {
+        const ids = ["username", "replies", "posts", "hours"];
+        for (const id of ids) {
+          const el = $(id);
+          if (problems.includes(id)) {
+            el.style.borderColor = "rgba(255, 77, 109, 0.75)";
+          } else {
+            el.style.borderColor = "rgba(255, 255, 255, 0.14)";
+          }
+        }
+      }
+
+      doomForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const parsed = validateAndParse();
+        markProblems(parsed.problems);
+        if (!parsed.ok) {
+          quipOut.textContent = "The void requires all fields (and non-negative numbers).";
+          return;
+        }
+        $("username").value = parsed.data.username;
+
+        closeOverlay();
+
+        await runLoadingSequence();
+        renderResult(parsed.data);
+
+        openOverlay();
+      });
+
+      pfpInput.addEventListener("change", () => {
+        const file = pfpInput.files && pfpInput.files[0] ? pfpInput.files[0] : null;
+        if (file && !file.type.startsWith("image/")) {
+          setPfpFromFile(null);
+          return;
+        }
+        setPfpFromFile(file);
+      });
+
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeOverlay();
+      });
+
+      closeBtn.addEventListener("click", closeOverlay);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay.getAttribute("aria-hidden") === "false") closeOverlay();
+      });
+
+    </script>
+  </body>
+</html>
